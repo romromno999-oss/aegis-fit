@@ -7,6 +7,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Aegis Fit">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./icon-192.png">
   <title>AEGIS FIT // Tactical Workout HUD</title>
   <style>
     :root {
@@ -87,6 +90,7 @@
     .stack { display:grid; gap:18px; }
     .card { min-width:0; padding:21px; border:1px solid var(--line); border-radius:19px; background:var(--panel); box-shadow:var(--shadow); backdrop-filter:blur(14px); }
     .hero { display:flex; align-items:center; justify-content:space-between; gap:22px; overflow:hidden; position:relative; }
+    .hero-actions { display:flex;flex-wrap:wrap;gap:8px; }
     .hero:after { content:""; position:absolute; width:270px;height:270px;right:-110px;top:-150px;background:#22d3ee20;filter:blur(35px);border-radius:50%;pointer-events:none; }
     .hero > * { position:relative; z-index:1; }
     .status { display:inline-flex; gap:8px; align-items:center; padding:5px 10px; border:1px solid var(--line); border-radius:99px; color:var(--cyan); background:#22d3ee12; font-size:11px; letter-spacing:.06em; }
@@ -192,7 +196,11 @@
           <h2>Welcome back, <span class="accent" id="welcome-name">Operator</span>.</h2>
           <p class="muted">Weight: <strong class="accent mono" id="weight-badge">165 lbs</strong> — Ready for your next training session?</p>
         </div>
-        <button class="button primary" onclick="switchTab('routines')">▶ &nbsp;Launch Workout</button>
+        <div class="hero-actions">
+          <button class="button primary" onclick="switchTab('routines')">▶ &nbsp;Launch Workout</button>
+          <button class="button" id="install-button" onclick="addToHomeScreen()">＋ Add to Home Screen</button>
+          <a class="button" href="./index.html" download="aegis-fit.html">⇩ Download App</a>
+        </div>
       </article>
 
       <article class="card">
@@ -291,6 +299,12 @@
     </section>
   </main>
   <div id="toast" class="toast" role="status" hidden></div>
+  <dialog id="install-help" class="card" style="max-width:440px;color:var(--text);background:var(--panel)">
+    <h3>Add AEGIS FIT to your Home Screen</h3>
+    <p id="install-instructions" class="muted"></p>
+    <p class="muted">The website must be opened over HTTPS. On iPhone or iPad, use Safari's Share menu; on Android, use Chrome's menu.</p>
+    <form method="dialog" style="text-align:right;margin-top:16px"><button class="button primary">Got it</button></form>
+  </dialog>
 
   <script>
     "use strict";
@@ -334,6 +348,7 @@
     }
     let state = loadState();
     let toastTimer;
+    let installPrompt = null;
     function saveState() {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
       catch (error) { notify("Could not save your data. Check browser storage settings."); console.error("Could not save AEGIS FIT data.", error); }
@@ -368,6 +383,21 @@
       const url = new URL(location.href);
       if (enabled) url.searchParams.set("mode", "widget"); else url.searchParams.delete("mode");
       history.replaceState(null, "", url);
+    }
+    async function addToHomeScreen() {
+      if (installPrompt) {
+        installPrompt.prompt();
+        const choice = await installPrompt.userChoice;
+        installPrompt = null;
+        notify(choice.outcome === "accepted" ? "AEGIS FIT added to your home screen." : "Install cancelled.");
+        return;
+      }
+      const isAppleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      document.getElementById("install-instructions").textContent = isAppleMobile
+        ? "Tap the Share button in Safari, then choose “Add to Home Screen”."
+        : "Open your browser menu and choose “Install app” or “Add to Home Screen”.";
+      document.getElementById("install-help").showModal();
     }
     function setMeal(value) {
       state.meal = value;
@@ -527,6 +557,20 @@
     document.getElementById("dumbbell-no").classList.toggle("selected", !state.hasDumbbell);
     renderRoutines(); render(); updateSuggestion();
     if (new URLSearchParams(location.search).get("mode") === "widget") toggleWidgetMode(true);
+    window.addEventListener("beforeinstallprompt", event => {
+      event.preventDefault();
+      installPrompt = event;
+      document.getElementById("install-button").textContent = "＋ Install App";
+    });
+    window.addEventListener("appinstalled", () => {
+      installPrompt = null;
+      notify("AEGIS FIT installed.");
+    });
+    if ("serviceWorker" in navigator && window.isSecureContext) {
+      navigator.serviceWorker.register("./sw.js").catch(error => {
+        console.error("Could not register the offline app worker.", error);
+      });
+    }
   </script>
 </body>
 </html>
