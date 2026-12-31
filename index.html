@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050811">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Aegis Fit">
+  <title>AEGIS FIT // Tactical Workout HUD</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f1f5f9;
+      --glow: rgba(8,145,178,.1);
+      --grid: rgba(15,23,42,.045);
+      --panel: rgba(255,255,255,.86);
+      --nav: rgba(248,250,252,.94);
+      --text: #0f172a;
+      --muted: #475569;
+      --line: rgba(8,145,178,.24);
+      --sub: rgba(226,232,240,.72);
+      --sub-line: rgba(148,163,184,.48);
+      --input: #fff;
+      --cyan: #0891b2;
+      --blue: #2563eb;
+      --shadow: 0 12px 36px rgba(15,23,42,.09);
+    }
+    html.dark {
+      color-scheme: dark;
+      --bg: #050811;
+      --glow: rgba(34,211,238,.09);
+      --grid: rgba(34,211,238,.035);
+      --panel: rgba(13,21,38,.78);
+      --nav: rgba(5,8,17,.92);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --line: rgba(34,211,238,.22);
+      --sub: rgba(15,23,42,.75);
+      --sub-line: rgba(51,65,85,.72);
+      --input: rgba(15,23,42,.95);
+      --cyan: #22d3ee;
+      --blue: #3b82f6;
+      --shadow: 0 12px 36px rgba(0,0,0,.32);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; color: var(--text);
+      background-color: var(--bg);
+      background-image: radial-gradient(circle at 15% 15%,var(--glow),transparent 40%),
+        radial-gradient(circle at 85% 80%,rgba(59,130,246,.08),transparent 40%),
+        linear-gradient(var(--grid) 1px,transparent 1px),
+        linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+      background-size: auto,auto,40px 40px,40px 40px;
+      font: 15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+      transition: background-color .2s,color .2s;
+    }
+    button,input,select { font: inherit; }
+    button { color: inherit; cursor: pointer; }
+    button:focus-visible,input:focus-visible,select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+    .mono { font-family: "SFMono-Regular",Consolas,"Liberation Mono",monospace; }
+    .muted { color: var(--muted); }
+    .accent { color: var(--cyan); }
+    .shell { max-width: 1180px; margin: auto; padding: 22px 22px 100px; }
+    header {
+      position: sticky; top: 0; z-index: 5; border-bottom: 1px solid var(--line);
+      background: var(--nav); backdrop-filter: blur(18px);
+    }
+    .topbar { max-width: 1180px; min-height: 68px; margin: auto; padding: 10px 22px; display:flex; align-items:center; justify-content:space-between; gap:18px; }
+    .brand { display:flex; align-items:center; gap:11px; cursor:pointer; }
+    .brand-mark { width:40px;height:40px;display:grid;place-items:center;border-radius:13px;color:#03121b;font-size:21px;font-weight:900;background:linear-gradient(135deg,#22d3ee,#2563eb);box-shadow:0 6px 20px #22d3ee33; }
+    h1 { font-size:17px; letter-spacing:.09em; line-height:1.1; margin:0; }
+    .eyebrow { font-size:10px; letter-spacing:.16em; text-transform:uppercase; color:var(--cyan); margin-top:4px; }
+    .actions { display:flex; align-items:center; gap:8px; }
+    .points { border:1px solid var(--line); background:var(--sub); border-radius:11px; padding:7px 11px; font-weight:700; white-space:nowrap; }
+    .button,.nav-btn,.chip { border:1px solid var(--sub-line); background:var(--sub); border-radius:11px; padding:8px 12px; transition:.18s ease; }
+    .button:hover,.nav-btn:hover,.chip:hover { border-color:var(--cyan); transform:translateY(-1px); }
+    .button.primary { border:0; background:linear-gradient(110deg,#06b6d4,#2563eb); color:white; font-weight:750; box-shadow:0 7px 22px #0891b233; }
+    .button.danger { color:#f43f5e; }
+    .desktop-nav { display:flex; gap:5px; padding:5px; border:1px solid var(--sub-line); background:var(--sub); border-radius:14px; }
+    .nav-btn { border-color:transparent; background:transparent; padding:7px 10px; font-size:13px; }
+    .nav-btn.active { color:var(--cyan); background:rgba(34,211,238,.12); border-color:var(--line); }
+    .mobile-nav { display:none; }
+    .view { display:none; animation:appear .2s ease; }
+    .view.active { display:block; }
+    @keyframes appear { from {opacity:0;transform:translateY(5px)} to {opacity:1;transform:none} }
+    .stack { display:grid; gap:18px; }
+    .card { min-width:0; padding:21px; border:1px solid var(--line); border-radius:19px; background:var(--panel); box-shadow:var(--shadow); backdrop-filter:blur(14px); }
+    .hero { display:flex; align-items:center; justify-content:space-between; gap:22px; overflow:hidden; position:relative; }
+    .hero:after { content:""; position:absolute; width:270px;height:270px;right:-110px;top:-150px;background:#22d3ee20;filter:blur(35px);border-radius:50%;pointer-events:none; }
+    .hero > * { position:relative; z-index:1; }
+    .status { display:inline-flex; gap:8px; align-items:center; padding:5px 10px; border:1px solid var(--line); border-radius:99px; color:var(--cyan); background:#22d3ee12; font-size:11px; letter-spacing:.06em; }
+    .pulse { width:8px;height:8px;border-radius:50%;background:#10b981;box-shadow:0 0 12px #10b981; }
+    h2 { margin:12px 0 6px; font-size:clamp(23px,3vw,31px); line-height:1.2; }
+    h3 { margin:0; font-size:18px; }
+    h4 { margin:0 0 6px; }
+    p { margin:5px 0; }
+    .section-head { display:flex;align-items:flex-start;justify-content:space-between;gap:14px;border-bottom:1px solid var(--sub-line);padding-bottom:13px;margin-bottom:16px; }
+    .section-head p { color:var(--muted);font-size:13px; }
+    .grid { display:grid;gap:14px; }
+    .kpis { grid-template-columns:repeat(4,minmax(0,1fr)); }
+    .two { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .three { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .sub { background:var(--sub);border:1px solid var(--sub-line);border-radius:14px;padding:14px; }
+    .kpi-label { color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.1em; }
+    .kpi-value { margin-top:7px;font:700 28px/1.2 "SFMono-Regular",Consolas,monospace; }
+    .progress { height:8px;border-radius:99px;background:var(--sub-line);overflow:hidden;margin-top:10px; }
+    .progress > span { display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#22d3ee,#3b82f6);transition:width .25s; }
+    .field { display:grid;gap:6px; }
+    label { color:var(--muted);font-size:12px; }
+    input,select { width:100%;border:1px solid var(--sub-line);border-radius:10px;padding:10px 12px;background:var(--input);color:var(--text); }
+    .chips { display:flex;flex-wrap:wrap;gap:7px;margin-top:9px; }
+    .chip { font-size:11px;padding:6px 9px; }
+    .choice { display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px; }
+    .choice button { padding:9px;border-radius:10px;border:1px solid var(--sub-line);background:transparent; }
+    .choice button.selected { color:var(--cyan);border-color:var(--cyan);background:#22d3ee12; }
+    .routine { display:flex;flex-direction:column;gap:12px; }
+    .routine .sub { flex:1; }
+    .routine-meta { display:flex;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:12px; }
+    .tag { display:inline-block;padding:3px 8px;background:#22d3ee14;color:var(--cyan);border-radius:99px;font-size:11px; }
+    .list { list-style:none;padding:0;margin:0;display:grid;gap:9px; }
+    .list li { display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px;border:1px solid var(--sub-line);border-radius:12px;background:var(--sub); }
+    .check-row { display:flex;align-items:center;gap:10px; }
+    .check-row input { width:19px;height:19px;accent-color:#06b6d4; }
+    .goal-done { text-decoration:line-through;color:var(--muted); }
+    .toast { position:fixed;right:20px;bottom:22px;z-index:20;max-width:min(360px,calc(100vw - 40px));padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:var(--shadow); }
+    .widget-mode header,.widget-mode .mobile-nav { display:none; }
+    .widget-mode .shell { max-width:500px;padding-top:30px; }
+    .widget-mode .view:not(#view-dashboard) { display:none!important; }
+    .widget-mode #view-dashboard { display:grid!important; }
+    .widget-mode #view-dashboard > :not(.widget-card) { display:none!important; }
+    .widget-card { display:none; }
+    .widget-mode .widget-card { display:block; }
+    @media(max-width:980px) {
+      .desktop-nav { display:none; }
+      .mobile-nav { position:fixed;display:flex;bottom:0;left:0;right:0;z-index:8;justify-content:space-around;gap:2px;padding:8px 4px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--nav);backdrop-filter:blur(18px); }
+      .mobile-nav .nav-btn { display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;padding:5px 8px; }
+      .kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    }
+    @media(max-width:640px) {
+      .topbar { padding:9px 13px; }
+      .shell { padding:15px 13px 100px; }
+      .brand-mark { width:36px;height:36px; }
+      .actions { gap:5px; }
+      .points { padding:6px 8px;font-size:12px; }
+      .actions .button { padding:7px 9px; }
+      .hero { align-items:flex-start;flex-direction:column; }
+      .card { padding:16px; }
+      .two,.three { grid-template-columns:1fr; }
+      .kpis { gap:9px; }
+      .kpi-value { font-size:23px; }
+    }
+    @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms!important;transition-duration:.01ms!important; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="topbar">
+      <div class="brand" role="button" tabindex="0" onclick="switchTab('dashboard')" onkeydown="if(event.key==='Enter')switchTab('dashboard')">
+        <div class="brand-mark" aria-hidden="true">⌁</div>
+        <div><h1>AEGIS <span class="accent">FIT</span></h1><div class="eyebrow mono">HUD v4.0 // ONLINE</div></div>
+      </div>
+      <nav class="desktop-nav" aria-label="Main navigation">
+        <button class="nav-btn active" data-tab="dashboard" onclick="switchTab('dashboard')">Overview</button>
+        <button class="nav-btn" data-tab="routines" onclick="switchTab('routines')">Routines</button>
+        <button class="nav-btn" data-tab="goals" onclick="switchTab('goals')">Goals</button>
+        <button class="nav-btn" data-tab="rewards" onclick="switchTab('rewards')">Rewards</button>
+        <button class="nav-btn" data-tab="history" onclick="switchTab('history')">Log</button>
+        <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">Profile</button>
+      </nav>
+      <div class="actions">
+        <div class="points mono">⚡ <span id="header-points">0</span> <small>PTS</small></div>
+        <button class="button" id="theme-button" onclick="toggleTheme()" aria-label="Toggle light and dark theme">☼</button>
+        <button class="button" onclick="toggleWidgetMode(true)" title="Open compact widget view">▣</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="mobile-nav" aria-label="Mobile navigation">
+    <button class="nav-btn active" data-tab="dashboard" onclick="switchTab('dashboard')">⌂<span>HUD</span></button>
+    <button class="nav-btn" data-tab="routines" onclick="switchTab('routines')">◈<span>Train</span></button>
+    <button class="nav-btn" data-tab="goals" onclick="switchTab('goals')">◎<span>Goals</span></button>
+    <button class="nav-btn" data-tab="rewards" onclick="switchTab('rewards')">★<span>Rewards</span></button>
+    <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">⚙<span>Profile</span></button>
+  </nav>
+
+  <main class="shell stack">
+    <section class="view active stack" id="view-dashboard">
+      <article class="card hero">
+        <div>
+          <div class="status mono"><span class="pulse"></span> SYSTEM READY // <span id="today"></span></div>
+          <h2>Welcome back, <span class="accent" id="welcome-name">Operator</span>.</h2>
+          <p class="muted">Weight: <strong class="accent mono" id="weight-badge">165 lbs</strong> — Ready for your next training session?</p>
+        </div>
+        <button class="button primary" onclick="switchTab('routines')">▶ &nbsp;Launch Workout</button>
+      </article>
+
+      <article class="card">
+        <div class="section-head">
+          <div><h3>✦ Smart Workout Suggester</h3><p>Personalized using your meal, body weight, and available equipment.</p></div>
+          <span class="tag mono">ENGINE ACTIVE</span>
+        </div>
+        <div class="grid two">
+          <div class="stack">
+            <div class="field">
+              <label for="meal-input">What did you just eat?</label>
+              <input id="meal-input" type="text" placeholder="e.g. Chicken & rice, protein shake..." oninput="updateSuggestion()">
+              <div class="chips">
+                <button class="chip" onclick="setMeal('Heavy Meal')">Heavy Meal</button>
+                <button class="chip" onclick="setMeal('High Carbs')">High Carbs</button>
+                <button class="chip" onclick="setMeal('Protein Shake')">Protein Shake</button>
+                <button class="chip" onclick="setMeal('Light Snack')">Light Snack</button>
+                <button class="chip" onclick="setMeal('Fasted')">Fasted</button>
+              </div>
+            </div>
+            <div class="sub">
+              <strong>Do you have a dumbbell?</strong>
+              <div class="choice">
+                <button id="dumbbell-yes" class="selected" onclick="setDumbbell(true)">✓ YES, I HAVE ONE</button>
+                <button id="dumbbell-no" onclick="setDumbbell(false)">✕ NO DUMBBELL</button>
+              </div>
+            </div>
+          </div>
+          <div class="sub" id="suggestion" aria-live="polite"></div>
+        </div>
+      </article>
+
+      <div class="grid kpis">
+        <article class="card"><div class="kpi-label">Total Earned</div><div class="kpi-value" id="total-points">0</div><div class="muted">Available points</div></article>
+        <article class="card"><div class="kpi-label">Clearance Level</div><div class="kpi-value" id="level-value">LVL 1</div><div class="muted" id="rank-name">Initiate</div><div class="progress"><span id="level-progress" style="width:0%"></span></div></article>
+        <article class="card"><div class="kpi-label">Active Streak</div><div class="kpi-value"><span id="streak-value">0</span> 🔥</div><div class="muted">Consecutive active days</div></article>
+        <article class="card"><div class="kpi-label">Workouts Logged</div><div class="kpi-value" id="workout-count">0</div><div class="muted">Sessions completed</div></article>
+      </div>
+
+      <article class="card">
+        <div class="section-head"><div><h3>Daily Objectives</h3><p>Complete objectives to build your momentum.</p></div><strong id="daily-count" class="accent mono">0 / 3</strong></div>
+        <div class="progress"><span id="daily-progress" style="width:0%"></span></div>
+        <ul class="list" id="dashboard-goals" style="margin-top:14px"></ul>
+      </article>
+      <article class="card widget-card">
+        <div class="section-head"><div><span class="eyebrow mono">AEGIS FIT // WIDGET</span><h3 id="widget-name">Operator</h3></div><button class="button" onclick="toggleWidgetMode(false)">↗ Full App</button></div>
+        <div class="grid two">
+          <div class="sub"><div class="kpi-label">Total Points</div><div class="kpi-value" id="widget-points">0</div></div>
+          <div class="sub"><div class="kpi-label">Level & Streak</div><strong id="widget-level">LVL 1 · 0 🔥</strong></div>
+        </div>
+        <div class="sub" style="margin-top:12px"><div class="kpi-label">Daily Objectives <span id="widget-daily" class="accent"></span></div><div class="progress"><span id="widget-progress" style="width:0%"></span></div></div>
+        <button class="button primary" style="width:100%;margin-top:12px" onclick="switchTab('routines')">▶ Quick-Start Workout</button>
+      </article>
+    </section>
+
+    <section class="view stack" id="view-routines">
+      <div class="card">
+        <div class="section-head"><div><h2 style="margin:0">Training Routines</h2><p>Select a session to log a workout and earn points.</p></div><span class="tag mono">FIELD MANUAL</span></div>
+        <div class="grid three" id="routine-list"></div>
+      </div>
+    </section>
+
+    <section class="view stack" id="view-goals">
+      <div class="card">
+        <div class="section-head"><div><h2 style="margin:0">Objectives</h2><p>Check off today's targets. Each objective awards points once per day.</p></div><strong id="goals-summary" class="accent mono"></strong></div>
+        <ul class="list" id="goals-list"></ul>
+      </div>
+    </section>
+
+    <section class="view stack" id="view-rewards">
+      <div class="card">
+        <div class="section-head"><div><h2 style="margin:0">Rewards</h2><p>Redeem earned points for field perks. Redemptions are recorded in your log.</p></div><div class="points mono">⚡ <span id="reward-points">0</span> PTS</div></div>
+        <div class="grid three" id="reward-list"></div>
+      </div>
+    </section>
+
+    <section class="view stack" id="view-history">
+      <div class="card">
+        <div class="section-head"><div><h2 style="margin:0">Activity Log</h2><p>Your recent sessions, objectives, and reward redemptions.</p></div><button class="button danger" onclick="clearHistory()">Clear log</button></div>
+        <ul class="list" id="history-list"></ul>
+        <p id="empty-history" class="muted">No activity recorded yet. Complete a workout to get started.</p>
+      </div>
+    </section>
+
+    <section class="view stack" id="view-settings">
+      <div class="card">
+        <div class="section-head"><div><h2 style="margin:0">Operator Profile</h2><p>Your profile is saved in this browser.</p></div></div>
+        <form id="profile-form" class="grid two">
+          <div class="field"><label for="profile-name">Operator name</label><input id="profile-name" maxlength="32" required></div>
+          <div class="field"><label for="profile-weight">Body weight (lbs)</label><input id="profile-weight" type="number" min="1" max="1400" step="0.1" required></div>
+          <div class="field"><label for="profile-theme">Appearance</label><select id="profile-theme"><option value="dark">Dark HUD</option><option value="light">Light HUD</option></select></div>
+          <div style="display:flex;align-items:end"><button class="button primary" type="submit">Save Profile</button></div>
+        </form>
+        <div class="sub" style="margin-top:18px"><strong>Data & privacy</strong><p class="muted">Your profile, points, and activity stay in this browser's local storage. No account or network connection is used.</p></div>
+      </div>
+    </section>
+  </main>
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script>
+    "use strict";
+    const STORAGE_KEY = "aegis-fit-state-v1";
+    const todayKey = new Date().toLocaleDateString("en-CA");
+    const defaultGoals = [
+      { id: "move", title: "Complete a workout", points: 25 },
+      { id: "water", title: "Drink 8 glasses of water", points: 10 },
+      { id: "stretch", title: "Stretch for 10 minutes", points: 10 }
+    ];
+    const routines = [
+      { id: "strength", title: "Strength Protocol", focus: "Full body", time: "30 min", points: 30, equipment: "Dumbbell optional", moves: ["Squats · 3 × 12", "Push-ups · 3 × 10", "Rows · 3 × 12"] },
+      { id: "bodyweight", title: "Bodyweight Circuit", focus: "Conditioning", time: "20 min", points: 20, equipment: "No equipment", moves: ["Reverse lunges · 3 × 10", "Incline push-ups · 3 × 10", "Plank · 3 × 30 sec"] },
+      { id: "recovery", title: "Mobility Reset", focus: "Recovery", time: "15 min", points: 15, equipment: "No equipment", moves: ["Cat-cow · 1 min", "Hip flexor stretch · 45 sec/side", "Thoracic rotations · 10/side"] }
+    ];
+    const rewards = [
+      { id: "recovery", title: "Recovery Pass", description: "Bank a guilt-free rest evening.", cost: 50 },
+      { id: "gear", title: "Gear Upgrade Fund", description: "Put points toward a small training upgrade.", cost: 100 },
+      { id: "mission", title: "Bonus Mission", description: "Unlock a self-selected fitness challenge.", cost: 150 }
+    ];
+    function freshState() {
+      return { name:"Operator", weight:165, theme:"dark", points:0, workouts:0, streak:0,
+        lastWorkoutDay:"", goalDay:todayKey, completedGoals:[], history:[], meal:"", hasDumbbell:true };
+    }
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (!saved) return freshState();
+        const parsed = JSON.parse(saved);
+        const base = freshState();
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return base;
+        const state = { ...base, ...parsed };
+        if (!Array.isArray(state.history)) state.history = [];
+        if (!Array.isArray(state.completedGoals)) state.completedGoals = [];
+        if (state.goalDay !== todayKey) { state.goalDay = todayKey; state.completedGoals = []; }
+        return state;
+      } catch (error) {
+        console.error("Could not load AEGIS FIT data.", error);
+        return freshState();
+      }
+    }
+    let state = loadState();
+    let toastTimer;
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+      catch (error) { notify("Could not save your data. Check browser storage settings."); console.error("Could not save AEGIS FIT data.", error); }
+    }
+    function escapeHTML(value) {
+      return String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
+    }
+    function notify(message) {
+      const el = document.getElementById("toast");
+      el.textContent = message;
+      el.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.hidden = true; }, 2800);
+    }
+    function switchTab(tab) {
+      document.querySelectorAll(".view").forEach(view => view.classList.toggle("active", view.id === "view-" + tab));
+      document.querySelectorAll("[data-tab]").forEach(button => button.classList.toggle("active", button.dataset.tab === tab));
+      if (tab === "settings") fillProfile();
+      if (tab === "history") renderHistory();
+      window.scrollTo({ top:0, behavior:"smooth" });
+    }
+    function toggleTheme(theme) {
+      state.theme = theme || (state.theme === "dark" ? "light" : "dark");
+      document.documentElement.classList.toggle("dark", state.theme === "dark");
+      document.getElementById("profile-theme").value = state.theme;
+      document.getElementById("theme-button").textContent = state.theme === "dark" ? "☼" : "☾";
+      saveState();
+    }
+    function toggleWidgetMode(enabled) {
+      document.body.classList.toggle("widget-mode", enabled);
+      if (enabled) switchTab("dashboard");
+      const url = new URL(location.href);
+      if (enabled) url.searchParams.set("mode", "widget"); else url.searchParams.delete("mode");
+      history.replaceState(null, "", url);
+    }
+    function setMeal(value) {
+      state.meal = value;
+      document.getElementById("meal-input").value = value;
+      saveState();
+      updateSuggestion();
+    }
+    function setDumbbell(hasDumbbell) {
+      state.hasDumbbell = hasDumbbell;
+      document.getElementById("dumbbell-yes").classList.toggle("selected", hasDumbbell);
+      document.getElementById("dumbbell-no").classList.toggle("selected", !hasDumbbell);
+      saveState();
+      updateSuggestion();
+    }
+    function updateSuggestion() {
+      const meal = document.getElementById("meal-input").value.trim();
+      state.meal = meal;
+      saveState();
+      const normalized = meal.toLowerCase();
+      const heavy = /heavy|large|pizza|fried|feast|big meal/.test(normalized);
+      const fasted = /fasted|empty stomach/.test(normalized);
+      const routine = !state.hasDumbbell ? routines[1] : heavy ? routines[2] : routines[0];
+      const timing = heavy ? "Allow 1–2 hours after a heavy meal before intense training." :
+        fasted ? "Keep intensity comfortable; hydrate and stop if you feel unwell." :
+        "A moderate session should fit well with your current fuel.";
+      const title = meal ? "Suggested: " + routine.title : "Ready when you are";
+      document.getElementById("suggestion").innerHTML =
+        `<span class="tag mono">PERSONALIZED PICK</span><h3 style="margin-top:10px">${escapeHTML(title)}</h3>
+        <p class="muted">${escapeHTML(timing)}</p>
+        <p class="routine-meta">${escapeHTML(routine.time)} · ${escapeHTML(routine.focus)} · ${state.hasDumbbell ? "Dumbbell available" : "Bodyweight only"}</p>
+        <button class="button primary" style="margin-top:10px" onclick="completeWorkout('${routine.id}')">▶ Start suggested session · +${routine.points} pts</button>`;
+    }
+    function renderRoutines() {
+      document.getElementById("routine-list").innerHTML = routines.map(r => `<article class="sub routine">
+        <div><span class="tag">${escapeHTML(r.focus)}</span><h3 style="margin-top:9px">${escapeHTML(r.title)}</h3>
+        <p class="muted">${escapeHTML(r.equipment)}</p></div>
+        <ul class="list">${r.moves.map(move => `<li>${escapeHTML(move)}</li>`).join("")}</ul>
+        <div class="routine-meta"><span>◷ ${escapeHTML(r.time)}</span><span>⚡ ${r.points} pts</span></div>
+        <button class="button primary" onclick="completeWorkout('${r.id}')">Complete session</button></article>`).join("");
+    }
+    function getLevel() {
+      const level = Math.floor(Math.max(0, state.points) / 100) + 1;
+      const ranks = ["Initiate","Scout","Vanguard","Sentinel","Guardian","Aegis"];
+      return { level, rank:ranks[Math.min(level - 1, ranks.length - 1)], progress:Math.max(0,state.points) % 100 };
+    }
+    function recordActivity(text, points = 0) {
+      state.history.unshift({ text, points, at:Date.now() });
+      state.history = state.history.slice(0,50);
+    }
+    function completeWorkout(id) {
+      const routine = routines.find(item => item.id === id);
+      if (!routine) return;
+      state.workouts += 1;
+      state.points += routine.points;
+      const last = state.lastWorkoutDay;
+      const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+      const yesterdayKey = yesterday.toLocaleDateString("en-CA");
+      if (last !== todayKey) state.streak = last === yesterdayKey ? state.streak + 1 : 1;
+      state.lastWorkoutDay = todayKey;
+      state.completedGoals = [...new Set([...state.completedGoals, "move"])];
+      recordActivity(`Completed ${routine.title}`, routine.points);
+      saveState(); render(); notify(`${routine.title} logged · +${routine.points} points`);
+    }
+    function toggleGoal(id, checked) {
+      const goal = defaultGoals.find(item => item.id === id);
+      if (!goal) return;
+      const complete = state.completedGoals.includes(id);
+      if (checked && !complete) {
+        state.completedGoals.push(id); state.points += goal.points;
+        recordActivity(`Objective complete: ${goal.title}`, goal.points);
+        notify(`Objective complete · +${goal.points} points`);
+      } else if (!checked && complete) {
+        state.completedGoals = state.completedGoals.filter(item => item !== id);
+        state.points = Math.max(0, state.points - goal.points);
+        recordActivity(`Objective unchecked: ${goal.title}`, -goal.points);
+      }
+      saveState(); render();
+    }
+    function renderGoals() {
+      const markup = defaultGoals.map(goal => {
+        const done = state.completedGoals.includes(goal.id);
+        return `<li><label class="check-row ${done ? "goal-done" : ""}"><input type="checkbox" ${done ? "checked" : ""} onchange="toggleGoal('${goal.id}',this.checked)"><span>${escapeHTML(goal.title)}</span></label><span class="tag">+${goal.points} pts</span></li>`;
+      }).join("");
+      document.getElementById("goals-list").innerHTML = markup;
+      document.getElementById("dashboard-goals").innerHTML = markup;
+      const count = state.completedGoals.length;
+      const pct = Math.round(count / defaultGoals.length * 100);
+      document.getElementById("goals-summary").textContent = `${count} / ${defaultGoals.length}`;
+      document.getElementById("daily-count").textContent = `${count} / ${defaultGoals.length}`;
+      document.getElementById("daily-progress").style.width = pct + "%";
+      document.getElementById("widget-daily").textContent = ` ${count}/${defaultGoals.length} (${pct}%)`;
+      document.getElementById("widget-progress").style.width = pct + "%";
+    }
+    function redeemReward(id) {
+      const reward = rewards.find(item => item.id === id);
+      if (!reward || state.points < reward.cost) { notify("Not enough points for that reward."); return; }
+      state.points -= reward.cost;
+      recordActivity(`Redeemed ${reward.title}`, -reward.cost);
+      saveState(); render(); notify(`${reward.title} redeemed.`);
+    }
+    function renderRewards() {
+      document.getElementById("reward-list").innerHTML = rewards.map(reward => {
+        const canRedeem = state.points >= reward.cost;
+        return `<article class="sub routine"><div><span class="tag">FIELD REWARD</span><h3 style="margin-top:9px">${escapeHTML(reward.title)}</h3><p class="muted">${escapeHTML(reward.description)}</p></div>
+        <strong class="mono accent">${reward.cost} PTS</strong><button class="button ${canRedeem ? "primary" : ""}" ${canRedeem ? "" : "disabled"} onclick="redeemReward('${reward.id}')">${canRedeem ? "Redeem" : "Keep earning"}</button></article>`;
+      }).join("");
+    }
+    function renderHistory() {
+      const items = state.history;
+      document.getElementById("history-list").innerHTML = items.map(item => `<li><span>${escapeHTML(item.text)}<small class="muted" style="display:block">${new Date(item.at).toLocaleString()}</small></span><strong class="${item.points >= 0 ? "accent" : "muted"} mono">${item.points > 0 ? "+" : ""}${item.points} pts</strong></li>`).join("");
+      document.getElementById("empty-history").hidden = items.length > 0;
+    }
+    function clearHistory() {
+      if (!state.history.length) return;
+      if (!confirm("Clear all activity history? This cannot be undone.")) return;
+      state.history = []; saveState(); renderHistory(); notify("Activity log cleared.");
+    }
+    function fillProfile() {
+      document.getElementById("profile-name").value = state.name;
+      document.getElementById("profile-weight").value = state.weight;
+      document.getElementById("profile-theme").value = state.theme;
+    }
+    function render() {
+      const level = getLevel();
+      document.getElementById("header-points").textContent = state.points;
+      document.getElementById("total-points").textContent = state.points;
+      document.getElementById("reward-points").textContent = state.points;
+      document.getElementById("level-value").textContent = "LVL " + level.level;
+      document.getElementById("rank-name").textContent = level.rank;
+      document.getElementById("level-progress").style.width = level.progress + "%";
+      document.getElementById("streak-value").textContent = state.streak;
+      document.getElementById("workout-count").textContent = state.workouts;
+      document.getElementById("welcome-name").textContent = state.name;
+      document.getElementById("weight-badge").textContent = state.weight + " lbs";
+      document.getElementById("widget-name").textContent = state.name;
+      document.getElementById("widget-points").textContent = state.points;
+      document.getElementById("widget-level").textContent = `LVL ${level.level} · ${state.streak} 🔥`;
+      renderGoals(); renderRewards(); renderHistory();
+    }
+    document.getElementById("profile-form").addEventListener("submit", event => {
+      event.preventDefault();
+      const name = document.getElementById("profile-name").value.trim();
+      const weight = Number(document.getElementById("profile-weight").value);
+      if (!name || !Number.isFinite(weight) || weight < 1 || weight > 1400) {
+        notify("Enter a name and a valid weight between 1 and 1,400 lbs."); return;
+      }
+      state.name = name;
+      state.weight = weight;
+      toggleTheme(document.getElementById("profile-theme").value);
+      saveState(); render(); notify("Profile saved.");
+    });
+    document.getElementById("today").textContent = new Date().toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"}).toUpperCase();
+    document.getElementById("meal-input").value = state.meal;
+    document.documentElement.classList.toggle("dark", state.theme === "dark");
+    document.getElementById("theme-button").textContent = state.theme === "dark" ? "☼" : "☾";
+    document.getElementById("dumbbell-yes").classList.toggle("selected", state.hasDumbbell);
+    document.getElementById("dumbbell-no").classList.toggle("selected", !state.hasDumbbell);
+    renderRoutines(); render(); updateSuggestion();
+    if (new URLSearchParams(location.search).get("mode") === "widget") toggleWidgetMode(true);
+  </script>
+</body>
+</html>
